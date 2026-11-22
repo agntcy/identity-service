@@ -1,3 +1,6 @@
+// Copyright 2026 AGNTCY Contributors (https://github.com)
+// SPDX-License-Identifier: Apache-2.0
+
 package policy
 
 import (
