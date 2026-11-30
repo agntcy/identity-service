@@ -57,12 +57,17 @@ func (s *issuerService) SetIssuer(
 		idp               idpcore.Idp
 	)
 
-	idp, err := s.idpFactory.Create(ctx, issuerSettings)
+	idpCtx, err := idpContext(ctx, issuerSettings)
+	if err != nil {
+		return fmt.Errorf("unable to prepare the IdP context in SetIssuer: %w", err)
+	}
+
+	idp, err = s.idpFactory.Create(ctx, issuerSettings)
 	if err != nil {
 		return fmt.Errorf("idp factory in SetIssuer failed to create an IdP instance: %w", err)
 	}
 
-	clientCredentials, err = idp.CreateClientCredentialsPair(ctx)
+	clientCredentials, err = idp.CreateClientCredentialsPair(idpCtx)
 	if err != nil {
 		return fmt.Errorf("idp in SetIssuer failed to create client credentials pair: %w", err)
 	}
@@ -104,6 +109,37 @@ func (s *issuerService) SetIssuer(
 	issuerSettings.ClientID = clientCredentials.ClientID
 
 	return nil
+}
+
+// idpContext returns the context used to create the issuer's client credentials.
+// The SelfIdp uses the user ID in the context as the issuer, which becomes the
+// issuer common name in the identity node. Common names are unique, so for self
+// issuers the user ID is scoped to the tenant: otherwise a user who owns several
+// tenants could only register the issuer of the first one.
+// Only the registration is scoped: afterwards the issuer is read from the
+// stored IssuerSettings.IssuerID, so existing tenants keep their issuer.
+func idpContext(
+	ctx context.Context,
+	issuerSettings *settingstypes.IssuerSettings,
+) (context.Context, error) {
+	if issuerSettings.IdpType != settingstypes.IDP_TYPE_SELF {
+		return ctx, nil
+	}
+
+	tenantID, ok := identitycontext.GetTenantID(ctx)
+	if !ok || tenantID == "" {
+		return nil, identitycontext.ErrTenantNotFound
+	}
+
+	userID, ok := identitycontext.GetUserID(ctx)
+	if !ok || userID == "" {
+		return nil, identitycontext.ErrUserNotFound
+	}
+
+	return identitycontext.InsertUserID(
+		ctx,
+		idpcore.TenantScopedSelfIssuer(userID, tenantID),
+	), nil
 }
 
 func (s *issuerService) deleteClientCredentialsPair(
