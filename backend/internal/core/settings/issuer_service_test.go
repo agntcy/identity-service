@@ -24,8 +24,10 @@ func TestIssuerService_SetIssuer_should_succeed(t *testing.T) {
 	t.Parallel()
 
 	orgID := uuid.NewString()
+	tenantID := uuid.NewString()
 	ctx := identitycontext.InsertOrganizationID(context.Background(), orgID)
-	ctx = identitycontext.InsertUserID(ctx, uuid.NewString())
+	ctx = identitycontext.InsertTenantID(ctx, tenantID)
+	ctx = identitycontext.InsertUserID(ctx, "owner@example.com")
 	issuerSettings := settingstypes.IssuerSettings{
 		IdpType: settingstypes.IDP_TYPE_SELF,
 	}
@@ -39,8 +41,15 @@ func TestIssuerService_SetIssuer_should_succeed(t *testing.T) {
 	credStore := idpmocks.NewCredentialStore(t)
 	credStore.EXPECT().Put(ctx, mock.Anything, mock.Anything).Return(nil)
 
+	// The self issuer must be scoped to the tenant.
+	expectedIssuer := "owner+" + tenantID + "@example.com"
+
 	identityServ := identitymocks.NewService(t)
-	identityServ.EXPECT().RegisterIssuer(ctx, mock.Anything, orgID).Return(&issuer, nil)
+	identityServ.EXPECT().
+		RegisterIssuer(ctx, mock.MatchedBy(func(creds *idp.ClientCredentials) bool {
+			return creds.Issuer == expectedIssuer
+		}), orgID).
+		Return(&issuer, nil)
 
 	sut := settingscore.NewIssuerService(identityServ, idpFactory, credStore)
 
@@ -69,6 +78,7 @@ func TestIssuerService_SetIssuer_should_return_err_when_ctx_does_not_contain_use
 	t.Parallel()
 
 	invalidCtx := identitycontext.InsertOrganizationID(context.Background(), uuid.NewString())
+	invalidCtx = identitycontext.InsertTenantID(invalidCtx, uuid.NewString())
 	idpFactory := idp.NewFactory()
 	sut := settingscore.NewIssuerService(nil, idpFactory, nil)
 
@@ -77,7 +87,43 @@ func TestIssuerService_SetIssuer_should_return_err_when_ctx_does_not_contain_use
 	})
 
 	assert.Error(t, err)
-	assert.ErrorContains(t, err, "failed to create client credentials pair")
+	assert.ErrorIs(t, err, identitycontext.ErrUserNotFound)
+}
+
+func TestIssuerService_SetIssuer_should_return_err_when_ctx_does_not_contain_tenant_id(t *testing.T) {
+	t.Parallel()
+
+	invalidCtx := identitycontext.InsertOrganizationID(context.Background(), uuid.NewString())
+	invalidCtx = identitycontext.InsertUserID(invalidCtx, "owner@example.com")
+	idpFactory := idp.NewFactory()
+	sut := settingscore.NewIssuerService(nil, idpFactory, nil)
+
+	err := sut.SetIssuer(invalidCtx, &settingstypes.IssuerSettings{
+		IdpType: settingstypes.IDP_TYPE_SELF,
+	})
+
+	assert.Error(t, err)
+	assert.ErrorIs(t, err, identitycontext.ErrTenantNotFound)
+}
+
+func TestIssuerService_SetIssuer_should_not_require_tenant_id_for_non_self_idp(t *testing.T) {
+	t.Parallel()
+
+	ctx := identitycontext.InsertOrganizationID(context.Background(), uuid.NewString())
+	issuerSettings := settingstypes.IssuerSettings{
+		IdpType: settingstypes.IDP_TYPE_OKTA,
+	}
+
+	idpFactory := idpmocks.NewIdpFactory(t)
+	idpFactory.EXPECT().Create(ctx, &issuerSettings).Return(nil, errors.New("failed"))
+
+	sut := settingscore.NewIssuerService(nil, idpFactory, nil)
+
+	err := sut.SetIssuer(ctx, &issuerSettings)
+
+	assert.Error(t, err)
+	assert.NotErrorIs(t, err, identitycontext.ErrTenantNotFound)
+	assert.ErrorContains(t, err, "failed to create an IdP instance")
 }
 
 func TestIssuerService_SetIssuer_should_return_err_when_input_is_nil(t *testing.T) {
@@ -96,6 +142,7 @@ func TestIssuerService_SetIssuer_should_return_err_when_registration_fails(t *te
 
 	orgID := uuid.NewString()
 	ctx := identitycontext.InsertOrganizationID(context.Background(), orgID)
+	ctx = identitycontext.InsertTenantID(ctx, uuid.NewString())
 	ctx = identitycontext.InsertUserID(ctx, uuid.NewString())
 	issuerSettings := settingstypes.IssuerSettings{
 		IdpType: settingstypes.IDP_TYPE_SELF,
