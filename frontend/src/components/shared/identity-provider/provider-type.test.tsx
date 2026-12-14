@@ -310,17 +310,18 @@ describe('ProviderType', () => {
         expect(screen.getByText(expectedLabel)).toBeInTheDocument();
 
         // Check logo
-        const logo = screen.getByTestId(expectedLogo);
+        const logo = type === IdpType.IDP_TYPE_PING ? screen.getByAltText('Ping') : screen.getByTestId(expectedLogo);
         expect(logo).toBeInTheDocument();
         expect(logo).toHaveClass(expectedClasses);
 
         // Check that only the correct logo is rendered
         const allLogos = ['duo-logo', 'okta-logo', 'oasf-logo', 'ory-logo', 'ping-logo'];
         allLogos.forEach((logoTestId) => {
+          const providerLogo = logoTestId === 'ping-logo' ? screen.queryByAltText('Ping') : screen.queryByTestId(logoTestId);
           if (logoTestId === expectedLogo) {
-            expect(screen.getByTestId(logoTestId)).toBeInTheDocument();
+            expect(providerLogo).toBeInTheDocument();
           } else {
-            expect(screen.queryByTestId(logoTestId)).not.toBeInTheDocument();
+            expect(providerLogo).not.toBeInTheDocument();
           }
         });
       });

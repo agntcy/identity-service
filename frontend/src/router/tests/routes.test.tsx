@@ -167,7 +167,7 @@ describe('useRoutes', () => {
   });
 
   describe('store selector functions', () => {
-    it('calls useSettingsStore with correct selector for isEmptyIdp and isAdmin', () => {
+    it('calls useSettingsStore with correct selector for isEmptyIdp, isAdmin and totalAgenticServices', () => {
       renderHook(() => useRoutes());
 
       expect(mockUseSettingsStore).toHaveBeenCalledWith(expect.any(Function));
