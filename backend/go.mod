@@ -4,6 +4,7 @@ go 1.26.6
 
 require (
 	github.com/eko/gocache/lib/v4 v4.4.0
+	github.com/envoyproxy/go-control-plane/envoy v1.37.0
 	github.com/joho/godotenv v1.5.1
 	github.com/prometheus/client_golang v1.24.1 // indirect
 	github.com/rs/cors v1.11.1
@@ -70,8 +71,10 @@ require (
 	github.com/buger/jsonparser v1.1.2 // indirect
 	github.com/cenkalti/backoff/v4 v4.3.0 // indirect
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect
+	github.com/cncf/xds/go v0.0.0-20260202195803-dba9d589def2 // indirect
 	github.com/davecgh/go-spew v1.1.2-0.20180830191138-d8f796af33cc // indirect
 	github.com/decred/dcrd/dcrec/secp256k1/v4 v4.4.1 // indirect
+	github.com/envoyproxy/protoc-gen-validate v1.3.3 // indirect
 	github.com/gabriel-vasile/mimetype v1.4.10 // indirect
 	github.com/go-jose/go-jose/v3 v3.0.5 // indirect
 	github.com/go-jose/go-jose/v4 v4.1.5 // indirect
